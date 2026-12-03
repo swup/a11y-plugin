@@ -6,6 +6,8 @@ export class Announcer {
 	id: string = 'swup-announcer';
 	style: string = `position:absolute;top:0;left:0;clip:rect(0 0 0 0);clip-path:inset(50%);overflow:hidden;white-space:nowrap;word-wrap:normal;width:1px;height:1px;`;
 	region: HTMLElement;
+	clearAfter: number = 7000;
+	clearTimer?: ReturnType<typeof setTimeout>;
 
 	constructor() {
 		this.region = this.getRegion() ?? this.createRegion();
@@ -17,7 +19,7 @@ export class Announcer {
 
 	createRegion(): HTMLElement {
 		const liveRegion = createElement(
-			`<p aria-live="assertive" aria-atomic="true" id="${this.id}" style="${this.style}"></p>`
+			/*html*/ `<p aria-live="assertive" aria-atomic="true" id="${this.id}" style="${this.style}"></p>`
 		);
 		document.body.appendChild(liveRegion);
 		return liveRegion;
@@ -26,6 +28,8 @@ export class Announcer {
 	announce(message: string, delay: number = 0): Promise<void> {
 		return new Promise((resolve) => {
 			setTimeout(() => {
+				clearTimeout(this.clearTimer);
+
 				// Make each message unique to allow reading identical page titles twice in a row
 				if (this.region.textContent === message) {
 					message = `${message}.`;
@@ -33,6 +37,14 @@ export class Announcer {
 				// Clear before announcing
 				this.region.textContent = '';
 				this.region.textContent = message;
+
+				/**
+				 * Remove the text after a short timeout, so that stale messages
+				 * won't get read again when reading the whole document.
+				 *
+				 * Clearing the text doesn't interrupt already-queued messages.
+				 */
+				this.clearTimer = setTimeout(() => (this.region.textContent = ''), this.clearAfter);
 
 				resolve();
 			}, delay);

@@ -60,6 +60,31 @@ describe('announcer', () => {
 			await announcer.announce('Hello');
 			expect(region.textContent).toBe('Hello');
 		});
+
+		it('clears the live region after a timeout', async () => {
+			vi.useFakeTimers();
+			const announcer = new Announcer();
+			const announced = announcer.announce('Hello');
+			await vi.advanceTimersByTimeAsync(0);
+			await announced;
+			expect(announcer.region.textContent).toBe('Hello');
+			await vi.advanceTimersByTimeAsync(announcer.clearAfter);
+			expect(announcer.region.textContent).toBe('');
+			vi.useRealTimers();
+		});
+
+		it('restarts the clear timeout on each announcement', async () => {
+			vi.useFakeTimers();
+			const announcer = new Announcer();
+			announcer.announce('Hello');
+			await vi.advanceTimersByTimeAsync(announcer.clearAfter - 1000);
+			announcer.announce('World');
+			await vi.advanceTimersByTimeAsync(announcer.clearAfter - 1000);
+			expect(announcer.region.textContent).toBe('World');
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(announcer.region.textContent).toBe('');
+			vi.useRealTimers();
+		});
 	});
 });
 
