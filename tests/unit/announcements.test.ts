@@ -86,6 +86,56 @@ describe('announcer', () => {
 			vi.useRealTimers();
 		});
 	});
+
+	describe('announcement warnings', () => {
+		it('does not warn if the live region is accessible', async () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			await new Announcer().announce('Hello');
+			expect(warnMock).not.toHaveBeenCalled();
+		});
+
+		it('warns if the live region is inside an inert container', async () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.body.setAttribute('inert', '');
+			await new Announcer().announce('Hello');
+			document.body.removeAttribute('inert');
+			expect(warnMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: Announcement "Hello" will likely not be read: live region is inside an inert or aria-hidden container'
+			);
+		});
+
+		it('warns if the live region is inside an aria-hidden container', async () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			const announcer = new Announcer();
+			const wrapper = document.createElement('div');
+			wrapper.setAttribute('aria-hidden', 'true');
+			wrapper.appendChild(announcer.region);
+			document.body.appendChild(wrapper);
+			await announcer.announce('Hello');
+			expect(warnMock).toHaveBeenCalledWith(
+				expect.stringContaining('live region is inside an inert or aria-hidden container')
+			);
+		});
+
+		it('warns if the live region is outside an open modal dialog', async () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			const announcer = new Announcer();
+			const dialog = document.createElement('dialog');
+			document.body.appendChild(dialog);
+			// jsdom doesn't support showModal()
+			const querySelector = document.querySelector.bind(document);
+			const querySelectorMock = vi
+				.spyOn(document, 'querySelector')
+				.mockImplementation((selector: string) =>
+					selector === 'dialog:modal' ? dialog : querySelector(selector)
+				);
+			await announcer.announce('Hello');
+			querySelectorMock.mockRestore();
+			expect(warnMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: Announcement "Hello" will likely not be read: live region is outside an open modal dialog'
+			);
+		});
+	});
 });
 
 describe('getPageAnnouncement', () => {
@@ -248,6 +298,30 @@ describe('getPageAnnouncement', () => {
 				}
 			});
 			expect(announcement).toBe('Navigated to: Page');
+		});
+
+		it('warns if no translation matches', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'fr-CA';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					de: { visit: '{title}', url: '{url}' },
+					en: { visit: '{title}', url: '{url}' }
+				}
+			});
+			expect(warnMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: No announcement translation matches <html lang="fr-CA"> and there is no "*" fallback. Using the default templates. Available: de, en'
+			);
+		});
+
+		it('does not warn if the fallback translation matches', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'it';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement(multiLangDefaults);
+			expect(warnMock).not.toHaveBeenCalled();
 		});
 
 		it('falls back to default announcements if there is no lang attribute', () => {

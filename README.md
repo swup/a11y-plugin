@@ -174,7 +174,7 @@ the plugin's default English announcements.
 
 > [!NOTE]
 > Swup will not update the lang attribute on its own. For that, you can either install the
-> [Head Plugin](https://swup.js.org/plugins/head-plugin/) to do it automatically, or you can do update
+> [Head Plugin](https://swup.js.org/plugins/head-plugin/) to do it automatically, or you can update
 > it yourself in the `content:replace` hook.
 
 ```js
@@ -239,7 +239,7 @@ swup.hooks.before('content:announce', (visit) => {
 
 Type: `Object` | `string` | `false`, Default: `Object`
 
-Customize which element to focus after the new page has loaded, and when. Defaults moving the focus to the `<body>` on `visit:end`:
+Customize which element to focus after the new page has loaded, and when. Defaults to moving the focus to the `<body>` on `visit:end`:
 
 ```js
 swup.hooks.on('visit:start', (visit) => {
@@ -247,14 +247,14 @@ swup.hooks.on('visit:start', (visit) => {
     visit.a11y.focus = {
       /** focus <main> instead of <body> */
       selector: 'main',
-      /** apply focus immeditely after 'content:replace' instead of waiting until 'visit:end' */
+      /** apply focus immediately after 'content:replace' instead of waiting until 'visit:end' */
       wait: false
     };
   }
 });
 ```
 
-Set `visit.focus = false` to completely disable focus handling.
+Set `visit.a11y.focus = false` to completely disable focus handling.
 
 ## Hooks
 
@@ -289,4 +289,19 @@ state changes to be announced.
 
 ```js
 swup.announce?.(`Filtered by ${myFilterString}`);
+```
+
+## Troubleshooting
+
+The plugin logs a warning to the console if focusing the new content or announcing the new page
+likely failed, or if no announcement translation matches the current language.
+
+A common cause is a modal `<dialog>` (e.g. a navigation menu) that is still open or animating out
+while swup replaces the content: everything outside of it is `inert`, so the new content can neither
+receive focus nor be announced. Make sure the modal is closed before the content gets replaced:
+
+```js
+swup.hooks.before('content:replace', async () => {
+  await closeMyModal();
+});
 ```

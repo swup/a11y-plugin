@@ -10,6 +10,17 @@ export function parseTemplate(str: string, replacements: Record<string, string>)
 	}, str || '');
 }
 
+/** Check for an open modal dialog that doesn't contain `el` and thus makes it inert */
+export function getBlockingModal(el: Element): Element | null {
+	try {
+		const modal = document.querySelector('dialog:modal');
+		return modal && !modal.contains(el) ? modal : null;
+	} catch {
+		// Browsers without `:modal` support throw a SyntaxError
+		return null;
+	}
+}
+
 export function prefersReducedMotion(): boolean {
 	return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
