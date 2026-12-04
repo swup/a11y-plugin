@@ -164,9 +164,12 @@ the new url will be announced instead:
 
 #### Translations
 
-For multi-language sites, pass in a nested object keyed by locale. The locale must match the
-`html` element's [lang](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/lang) attribute
-exactly. Use an asterisk `*` to declare fallback translations.
+For multi-language sites, pass in a nested object keyed by locale. The locale is matched against the
+`html` element's [lang](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/lang) attribute.
+Prefer primary languages if you don't need specifics (e.g. `en` over `en-US`, `de` over `de-DE`).
+That way, a `de` key matches `lang="de"`, `lang="de-DE"`, `lang="de-AT"` and `lang="de-CH"`.
+
+Use an asterisk `*` to declare fallback translations.
 
 > [!NOTE]
 > Swup will not update the lang attribute on its own. For that, you can either install the
@@ -176,15 +179,15 @@ exactly. Use an asterisk `*` to declare fallback translations.
 ```js
 {
   announcements: {
-    'en-US': {
+    'en': {
       visit: 'Navigated to: {title}',
       url: 'New page at {url}'
     },
-    'de-DE': {
+    'de': {
       visit: 'Navigiert zu: {title}',
       url: 'Neue Seite unter {url}'
     },
-    'fr-FR': {
+    'fr': {
       visit: 'Navigué vers : {title}',
       url: 'Nouvelle page à {url}'
     },
