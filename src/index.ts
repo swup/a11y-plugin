@@ -3,7 +3,7 @@ import Plugin from '@swup/plugin';
 
 import 'focus-options-polyfill';
 
-import { Announcer, getPageAnnouncement } from './announcements.js';
+import { Announcer, defaultAnnouncements, getPageAnnouncement } from './announcements.js';
 import { focusAutofocusElement, focusElement } from './focus.js';
 import { prefersReducedMotion } from './util.js';
 
@@ -75,10 +75,7 @@ export default class SwupA11yPlugin extends Plugin {
 		headingSelector: ['main h1', 'h1'],
 		respectReducedMotion: true,
 		autofocus: false,
-		announcements: {
-			visit: 'Navigated to: {title}',
-			url: 'New page at {url}'
-		}
+		announcements: defaultAnnouncements
 	};
 
 	options: Options;
