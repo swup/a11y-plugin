@@ -1,6 +1,6 @@
 import { Location } from 'swup';
 import { Announcements, AnnouncementTranslations, Options } from './index.js';
-import { createElement, parseTemplate } from './util.js';
+import { createElement, getBlockingModal, parseTemplate } from './util.js';
 
 export const defaultAnnouncements: Announcements = {
 	visit: 'Navigated to: {title}',
@@ -42,6 +42,7 @@ export class Announcer {
 				// Clear before announcing
 				this.region.textContent = '';
 				this.region.textContent = message;
+				this.warnIfIgnored(message);
 
 				/**
 				 * Remove the text after a short timeout, so that stale messages
@@ -54,6 +55,21 @@ export class Announcer {
 				resolve();
 			}, delay);
 		});
+	}
+
+	/** Heuristic: we can't know if a screen reader actually read the message */
+	warnIfIgnored(message: string): void {
+		let reason: string | undefined;
+		if (this.region.closest('[inert], [aria-hidden="true"]')) {
+			reason = 'live region is inside an inert or aria-hidden container';
+		} else if (getBlockingModal(this.region)) {
+			reason = 'live region is outside an open modal dialog';
+		}
+		if (!reason) return;
+
+		console.warn(
+			`SwupA11yPlugin: Announcement "${message}" will likely not be read: ${reason}`
+		);
 	}
 }
 
@@ -83,6 +99,25 @@ export function getTranslation(
 	return match ? translations[match] : translations['*'];
 }
 
+/** Plain templates as-is, or the translation matching `lang` with default templates as fallback */
+function getAnnouncementTemplates(
+	announcements: Announcements | AnnouncementTranslations,
+	lang: string
+): Announcements {
+	if (typeof announcements.visit === 'string') return announcements as Announcements;
+
+	const translations = announcements as AnnouncementTranslations;
+	const translation = getTranslation(translations, lang);
+	const available = Object.keys(translations);
+	if (!translation && available.length) {
+		console.warn(
+			`SwupA11yPlugin: No announcement translation matches <html lang="${document.documentElement.lang}"> ` +
+				`and there is no "*" fallback. Using the default templates. Available: ${available.join(', ')}`
+		);
+	}
+	return translation ?? defaultAnnouncements;
+}
+
 export type PageAnnouncementOptions = Pick<Options, 'headingSelector' | 'announcements'>;
 
 export function getPageAnnouncement({
@@ -92,10 +127,7 @@ export function getPageAnnouncement({
 	const lang = document.documentElement.lang || '*';
 	const { href, url, pathname: path } = Location.fromUrl(window.location.href);
 
-	const isTranslationMap = typeof announcements.visit !== 'string';
-	const templates = isTranslationMap
-		? getTranslation(announcements as AnnouncementTranslations, lang) ?? defaultAnnouncements
-		: (announcements as Announcements);
+	const templates = getAnnouncementTemplates(announcements, lang);
 
 	// Look for first heading on page
 	const selectors = Array.isArray(headingSelector) ? headingSelector : [headingSelector];

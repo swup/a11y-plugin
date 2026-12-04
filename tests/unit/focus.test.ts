@@ -6,6 +6,20 @@ function create(html: string): HTMLElement[] {
 	return Array.from(document.body.children) as HTMLElement[];
 }
 
+/** jsdom neither blocks focus in inert/modal contexts nor supports showModal() */
+function preventFocus(el: HTMLElement) {
+	return vi.spyOn(el, 'focus').mockImplementation(() => {});
+}
+
+function mockModal(modal: Element) {
+	const querySelector = document.querySelector.bind(document);
+	return vi
+		.spyOn(document, 'querySelector')
+		.mockImplementation((selector: string) =>
+			selector === 'dialog:modal' ? modal : querySelector(selector)
+		);
+}
+
 describe('focus', () => {
 	describe('focusElement', () => {
 		it('focuses an element', () => {
@@ -70,6 +84,56 @@ describe('focus', () => {
 			const [element] = create('<button tabindex="4"></button>');
 			focusElement(element);
 			expect(element.tabIndex).toBe(4);
+		});
+	});
+
+	describe('focus warnings', () => {
+		it('warns if the selector matches nothing', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			create('');
+			focusElement('main');
+			expect(warnMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "main": no element found`
+			);
+		});
+
+		it('does not warn if focus worked', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			create('<main></main>');
+			focusElement('main');
+			expect(warnMock).not.toHaveBeenCalled();
+		});
+
+		it('warns if the element is inside an inert container', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			const [container] = create('<div inert><main></main></div>');
+			preventFocus(container.firstElementChild as HTMLElement);
+			focusElement('main');
+			expect(warnMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "main": element is inside an inert container`
+			);
+		});
+
+		it('warns if a modal dialog is open', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			const [main, dialog] = create('<main></main><dialog open></dialog>');
+			preventFocus(main);
+			const querySelectorMock = mockModal(dialog);
+			focusElement('main');
+			querySelectorMock.mockRestore();
+			expect(warnMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "main": a modal <dialog> is open`
+			);
+		});
+
+		it('warns generically if the cause is unknown', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			const [element] = create('<div id="target"></div>');
+			preventFocus(element);
+			focusElement(element);
+			expect(warnMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "#target": element could not be focused`
+			);
 		});
 	});
 
