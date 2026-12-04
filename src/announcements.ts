@@ -1,5 +1,5 @@
 import { Location } from 'swup';
-import { AnnouncementTranslations, Options } from './index.js';
+import { Announcements, AnnouncementTranslations, Options } from './index.js';
 import { createElement, parseTemplate } from './util.js';
 
 export class Announcer {
@@ -52,6 +52,32 @@ export class Announcer {
 	}
 }
 
+/**
+ * Find translation by BCP 47 lookup: `zh-Hant-TW` → `zh-Hant` → `zh` → `*`. Case-insensitive.
+ * @see https://www.rfc-editor.org/rfc/rfc4647#section-3.4
+ */
+export function getTranslation(
+	translations: AnnouncementTranslations,
+	lang: string
+): Announcements | undefined {
+	// Make the keys of the translations lowercase
+	translations = Object.fromEntries(
+		Object.entries(translations).map(([tag, value]) => [tag.toLowerCase(), value])
+	);
+
+	/**
+	 * Transform the lang tag so that it becomes an array of most to least
+	 * specific candidates to match against the provided translations
+	 *
+	 * e.g. 'zh-hant-tw' => ['zh-hant-tw', 'zh-hant', 'zh']
+	 */
+	const subtags = lang.toLowerCase().split('-');
+	const candidates = subtags.map((_, i) => subtags.slice(0, subtags.length - i).join('-'));
+
+	const match = candidates.find((tag) => translations[tag]);
+	return match ? translations[match] : translations['*'];
+}
+
 export type PageAnnouncementOptions = Pick<Options, 'headingSelector' | 'announcements'>;
 
 export function getPageAnnouncement({
@@ -62,9 +88,8 @@ export function getPageAnnouncement({
 	const { href, url, pathname: path } = Location.fromUrl(window.location.href);
 
 	const templates =
-		(announcements as AnnouncementTranslations)[lang] ??
-		(announcements as AnnouncementTranslations)['*'] ??
-		announcements;
+		getTranslation(announcements as AnnouncementTranslations, lang) ??
+		(announcements as Announcements);
 	if (typeof templates !== 'object') return;
 
 	// Look for first heading on page

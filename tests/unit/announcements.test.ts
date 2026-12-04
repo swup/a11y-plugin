@@ -191,11 +191,64 @@ describe('getPageAnnouncement', () => {
 			expect(announcement).toBe('Page');
 		});
 
-		it('matches the language strictly', () => {
+		it('falls back to the primary language subtag', () => {
 			document.documentElement.lang = 'de-DE';
 			document.body.innerHTML = '<h1>Page</h1>';
 			const announcement = getPageAnnouncement(multiLangDefaults);
+			expect(announcement).toBe('Page geladen');
+		});
+
+		it('prefers more specific language tags', () => {
+			document.documentElement.lang = 'de-CH';
+			document.body.innerHTML = '<h1>Page</h1>';
+			const announcement = getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					...multiLangAnnouncements,
+					'de-CH': { visit: '{title} gladä', url: '{url}' }
+				}
+			});
+			expect(announcement).toBe('Page gladä');
+		});
+
+		it('falls back one subtag at a time', () => {
+			document.documentElement.lang = 'zh-Hant-TW';
+			document.body.innerHTML = '<h1>Page</h1>';
+			const announcement = getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					...multiLangAnnouncements,
+					'zh': { visit: '已加载 {title}', url: '{url}' },
+					'zh-Hant': { visit: '已載入 {title}', url: '{url}' }
+				}
+			});
+			expect(announcement).toBe('已載入 Page');
+		});
+
+		it('does not match less specific languages to more specific keys', () => {
+			document.documentElement.lang = 'fr';
+			document.body.innerHTML = '<h1>Page</h1>';
+			const announcement = getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					...multiLangAnnouncements,
+					'fr-FR': { visit: '{title} chargé', url: '{url}' }
+				}
+			});
 			expect(announcement).toBe('Page');
+		});
+
+		it('matches the language case-insensitively', () => {
+			document.documentElement.lang = 'DE-de';
+			document.body.innerHTML = '<h1>Page</h1>';
+			const announcement = getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					...multiLangAnnouncements,
+					'de-DE': { visit: '{title} geladen (de-DE)', url: '{url}' }
+				}
+			});
+			expect(announcement).toBe('Page geladen (de-DE)');
 		});
 	});
 });
