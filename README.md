@@ -169,7 +169,8 @@ For multi-language sites, pass in a nested object keyed by locale. The locale is
 Prefer primary languages if you don't need specifics (e.g. `en` over `en-US`, `de` over `de-DE`).
 That way, a `de` key matches `lang="de"`, `lang="de-DE"`, `lang="de-AT"` and `lang="de-CH"`.
 
-Use an asterisk `*` to declare fallback translations.
+Use an asterisk `*` to declare fallback translations. Without it, unmatched languages fall back to
+the plugin's default English announcements.
 
 > [!NOTE]
 > Swup will not update the lang attribute on its own. For that, you can either install the

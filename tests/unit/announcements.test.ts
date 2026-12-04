@@ -238,6 +238,30 @@ describe('getPageAnnouncement', () => {
 			expect(announcement).toBe('Page');
 		});
 
+		it('falls back to default announcements if no translation matches', () => {
+			document.documentElement.lang = 'en';
+			document.body.innerHTML = '<h1>Page</h1>';
+			const announcement = getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					de: { visit: 'Navigiert zu: {title}', url: 'Neue Seite unter {url}' }
+				}
+			});
+			expect(announcement).toBe('Navigated to: Page');
+		});
+
+		it('falls back to default announcements if there is no lang attribute', () => {
+			document.documentElement.removeAttribute('lang');
+			document.body.innerHTML = '<h1>Page</h1>';
+			const announcement = getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					de: { visit: 'Navigiert zu: {title}', url: 'Neue Seite unter {url}' }
+				}
+			});
+			expect(announcement).toBe('Navigated to: Page');
+		});
+
 		it('matches the language case-insensitively', () => {
 			document.documentElement.lang = 'DE-de';
 			document.body.innerHTML = '<h1>Page</h1>';

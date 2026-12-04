@@ -2,6 +2,11 @@ import { Location } from 'swup';
 import { Announcements, AnnouncementTranslations, Options } from './index.js';
 import { createElement, parseTemplate } from './util.js';
 
+export const defaultAnnouncements: Announcements = {
+	visit: 'Navigated to: {title}',
+	url: 'New page at {url}'
+};
+
 export class Announcer {
 	id: string = 'swup-announcer';
 	style: string = `position:absolute;top:0;left:0;clip:rect(0 0 0 0);clip-path:inset(50%);overflow:hidden;white-space:nowrap;word-wrap:normal;width:1px;height:1px;`;
@@ -87,10 +92,10 @@ export function getPageAnnouncement({
 	const lang = document.documentElement.lang || '*';
 	const { href, url, pathname: path } = Location.fromUrl(window.location.href);
 
-	const templates =
-		getTranslation(announcements as AnnouncementTranslations, lang) ??
-		(announcements as Announcements);
-	if (typeof templates !== 'object') return;
+	const isTranslationMap = typeof announcements.visit !== 'string';
+	const templates = isTranslationMap
+		? getTranslation(announcements as AnnouncementTranslations, lang) ?? defaultAnnouncements
+		: (announcements as Announcements);
 
 	// Look for first heading on page
 	const selectors = Array.isArray(headingSelector) ? headingSelector : [headingSelector];
