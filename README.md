@@ -290,18 +290,3 @@ state changes to be announced.
 ```js
 swup.announce?.(`Filtered by ${myFilterString}`);
 ```
-
-## Troubleshooting
-
-The plugin logs a warning to the console if focusing the new content or announcing the new page
-likely failed, or if no announcement translation matches the current language.
-
-A common cause is a modal `<dialog>` (e.g. a navigation menu) that is still open or animating out
-while swup replaces the content: everything outside of it is `inert`, so the new content can neither
-receive focus nor be announced. Make sure the modal is closed before the content gets replaced:
-
-```js
-swup.hooks.before('content:replace', async () => {
-  await closeMyModal();
-});
-```
