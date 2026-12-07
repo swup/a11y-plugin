@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.3.0] - 2026-12-07
+
+- Find announcement translations with standards-compliant BCP 47 lookup (case-insensitive, falls back to less specific tags)
+- Fall back to the default announcements if no translation matches
+- Clear the announcer live region after announcing
+
 ## [5.2.2] - 2026-11-29
 
 - Fix keyboard focus when using `visit.a11y.focus` with natively focusable elements
@@ -88,6 +94,7 @@ plugin options, it's safe to upgrade, otherwise consult the readme.
 
 - Initial release
 
+[5.3.0]: https://github.com/swup/a11y-plugin/releases/tag/5.3.0
 [5.2.2]: https://github.com/swup/a11y-plugin/releases/tag/5.2.2
 [5.2.1]: https://github.com/swup/a11y-plugin/releases/tag/5.2.1
 [5.2.0]: https://github.com/swup/a11y-plugin/releases/tag/5.2.0
