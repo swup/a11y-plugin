@@ -1,6 +1,7 @@
 import { Location } from 'swup';
 import { Announcements, AnnouncementTranslations, Options } from './index.js';
-import { createElement, parseTemplate } from './util.js';
+import { getUnannouncableReason } from './diagnostics.js';
+import { __DEV__, createElement, logIf, parseTemplate } from './util.js';
 
 export const defaultAnnouncements: Announcements = {
 	visit: 'Navigated to: {title}',
@@ -42,6 +43,14 @@ export class Announcer {
 				// Clear before announcing
 				this.region.textContent = '';
 				this.region.textContent = message;
+				if (__DEV__) {
+					const reason = getUnannouncableReason(this.region);
+					logIf(
+						reason,
+						'error',
+						`Announcement "${message}" will likely not be read: ${reason}`
+					);
+				}
 
 				/**
 				 * Remove the text after a short timeout, so that stale messages
@@ -83,6 +92,37 @@ export function getTranslation(
 	return match ? translations[match] : translations['*'];
 }
 
+/** Plain templates as-is, or the translation matching `lang` with default templates as fallback */
+function getAnnouncementTemplates(
+	announcements: Announcements | AnnouncementTranslations,
+	lang: string
+): Announcements {
+	if (typeof announcements.visit === 'string') {
+		if (__DEV__) {
+			logIf(
+				announcements === defaultAnnouncements && lang !== '*' && !/^en\b/i.test(lang),
+				'warn',
+				`Using the default English announcements on a page with <html lang="${lang}">. ` +
+					`Pass translated announcements to the plugin.`
+			);
+		}
+		return announcements as Announcements;
+	}
+
+	const translations = announcements as AnnouncementTranslations;
+	const translation = getTranslation(translations, lang);
+	const available = Object.keys(translations);
+	if (__DEV__) {
+		logIf(
+			!translation && available.length,
+			'warn',
+			`No announcement translation matches <html lang="${document.documentElement.lang}"> ` +
+				`and there is no "*" fallback. Using the default templates. Available: ${available.join(', ')}`
+		);
+	}
+	return translation ?? defaultAnnouncements;
+}
+
 export type PageAnnouncementOptions = Pick<Options, 'headingSelector' | 'announcements'>;
 
 export function getPageAnnouncement({
@@ -92,10 +132,7 @@ export function getPageAnnouncement({
 	const lang = document.documentElement.lang || '*';
 	const { href, url, pathname: path } = Location.fromUrl(window.location.href);
 
-	const isTranslationMap = typeof announcements.visit !== 'string';
-	const templates = isTranslationMap
-		? getTranslation(announcements as AnnouncementTranslations, lang) ?? defaultAnnouncements
-		: (announcements as Announcements);
+	const templates = getAnnouncementTemplates(announcements, lang);
 
 	// Look for first heading on page
 	const selectors = Array.isArray(headingSelector) ? headingSelector : [headingSelector];
@@ -103,14 +140,14 @@ export function getPageAnnouncement({
 		(found, selector) => found ?? document.querySelector(selector),
 		null as Element | null
 	);
-	if (!headingEl) {
-		console.warn(
-			`SwupA11yPlugin: No main heading (${selectors.join(' / ')}) found on new page`
-		);
+	if (__DEV__) {
+		logIf(!headingEl, 'warn', `No main heading (${selectors.join(' / ')}) found on new page`);
 	}
 
 	// Get page heading from aria attribute or text content
-	const heading = headingEl?.getAttribute('aria-label') || headingEl?.textContent;
+	const heading = (headingEl?.getAttribute('aria-label') || headingEl?.textContent)
+		?.replace(/\s+/g, ' ')
+		.trim();
 
 	// Fall back to document title, then url if no title was found
 	const title = heading || document.title || parseTemplate(templates.url, { href, url, path });

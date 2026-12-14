@@ -6,6 +6,11 @@ function create(html: string): HTMLElement[] {
 	return Array.from(document.body.children) as HTMLElement[];
 }
 
+/** jsdom neither blocks focus in inert/modal contexts nor supports showModal() */
+function preventFocus(el: HTMLElement) {
+	return vi.spyOn(el, 'focus').mockImplementation(() => {});
+}
+
 describe('focus', () => {
 	describe('focusElement', () => {
 		it('focuses an element', () => {
@@ -27,7 +32,7 @@ describe('focus', () => {
 			expect(document.activeElement).toBe(element);
 		});
 
-		it('fails silently for missing elements', () => {
+		it('does not throw for missing elements', () => {
 			// @ts-expect-error invalid argument
 			expect(() => focusElement(null)).not.toThrow();
 			expect(() => focusElement('input')).not.toThrow();
@@ -73,6 +78,55 @@ describe('focus', () => {
 		});
 	});
 
+	describe('focus errors', () => {
+		it('logs an error if the selector matches nothing', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			create('');
+			focusElement('main');
+			expect(errorMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "main": no element found`
+			);
+		});
+
+		it('does not log if focus worked', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			create('<main></main>');
+			focusElement('main');
+			expect(errorMock).not.toHaveBeenCalled();
+		});
+
+		it('logs an error with the reason if focus failed', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			const [container] = create('<div inert><main></main></div>');
+			preventFocus(container.firstElementChild as HTMLElement);
+			focusElement('main');
+			expect(errorMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "main": element is inside an [inert] container`
+			);
+		});
+
+		it('labels elements passed directly', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			const [element] = create('<div id="target"></div>');
+			preventFocus(element);
+			focusElement(element);
+			expect(errorMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "#target": element could not be focused`
+			);
+		});
+
+		it('is silent in production', async () => {
+			vi.stubEnv('NODE_ENV', 'production');
+			vi.resetModules();
+			const { focusElement } = await import('../../src/focus.js');
+			const errorMock = vi.spyOn(console, 'error');
+			create('');
+			focusElement('main');
+			vi.unstubAllEnvs();
+			expect(errorMock).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('getAutofocusElement', () => {
 		it('finds the first autofocus element', () => {
 			const [first] = create('<button autofocus></button><input autofocus>');
@@ -101,6 +155,23 @@ describe('focus', () => {
 			const focusMock = vi.spyOn(element, 'focus');
 			focusAutofocusElement();
 			expect(focusMock).toHaveBeenCalledWith();
+		});
+
+		it('does not log if focus worked', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			create('<button autofocus></button>');
+			focusAutofocusElement();
+			expect(errorMock).not.toHaveBeenCalled();
+		});
+
+		it('logs an error with the reason if focus failed', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			const [element] = create('<input id="search" autofocus>');
+			preventFocus(element);
+			expect(focusAutofocusElement()).toBe(true);
+			expect(errorMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus [autofocus] "#search": element could not be focused`
+			);
 		});
 	});
 });

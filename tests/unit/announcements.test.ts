@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	Announcer,
 	PageAnnouncementOptions,
+	defaultAnnouncements,
 	getPageAnnouncement
 } from '../../src/announcements.js';
 
@@ -86,6 +87,24 @@ describe('announcer', () => {
 			vi.useRealTimers();
 		});
 	});
+
+	describe('announcement errors', () => {
+		it('does not log if the live region is accessible', async () => {
+			const errorMock = vi.spyOn(console, 'error');
+			await new Announcer().announce('Hello');
+			expect(errorMock).not.toHaveBeenCalled();
+		});
+
+		it('logs an error if the announcement will likely not be read', async () => {
+			const errorMock = vi.spyOn(console, 'error');
+			document.body.setAttribute('inert', '');
+			await new Announcer().announce('Hello');
+			document.body.removeAttribute('inert');
+			expect(errorMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: Announcement "Hello" will likely not be read: live region is inside an [inert] container'
+			);
+		});
+	});
 });
 
 describe('getPageAnnouncement', () => {
@@ -116,6 +135,18 @@ describe('getPageAnnouncement', () => {
 			document.body.innerHTML = '<h1>Title</h1>';
 			const announcement = getPageAnnouncement(defaults);
 			expect(announcement).toBe('Loaded Title');
+		});
+
+		it('collapses whitespace in the heading', () => {
+			document.body.innerHTML = '<h1>\n\t\tMulti\n  line\n</h1>';
+			expect(getPageAnnouncement(defaults)).toBe('Loaded Multi line');
+		});
+
+		it('ignores whitespace-only headings', () => {
+			document.body.innerHTML = '<h1>\n  </h1>';
+			document.title = 'Document';
+			expect(getPageAnnouncement(defaults)).toBe('Loaded Document');
+			document.title = '';
 		});
 
 		it('prefers heading label', () => {
@@ -248,6 +279,59 @@ describe('getPageAnnouncement', () => {
 				}
 			});
 			expect(announcement).toBe('Navigated to: Page');
+		});
+
+		it('warns if no translation matches', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'fr-CA';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement({
+				...multiLangDefaults,
+				announcements: {
+					de: { visit: '{title}', url: '{url}' },
+					en: { visit: '{title}', url: '{url}' }
+				}
+			});
+			expect(warnMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: No announcement translation matches <html lang="fr-CA"> and there is no "*" fallback. Using the default templates. Available: de, en'
+			);
+		});
+
+		it('warns if the default announcements are used on a non-English page', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'de-DE';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement({ announcements: defaultAnnouncements });
+			expect(warnMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: Using the default English announcements on a page with <html lang="de-DE">. Pass translated announcements to the plugin.'
+			);
+		});
+
+		it.each(['en', 'en-US', 'EN-gb', ''])(
+			'does not warn about default announcements with lang="%s"',
+			(lang) => {
+				const warnMock = vi.spyOn(console, 'warn');
+				document.documentElement.lang = lang;
+				document.body.innerHTML = '<h1>Page</h1>';
+				getPageAnnouncement({ announcements: defaultAnnouncements });
+				expect(warnMock).not.toHaveBeenCalled();
+			}
+		);
+
+		it('does not warn about custom announcements on a non-English page', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'de';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement({ announcements: { visit: '{title}', url: '{url}' } });
+			expect(warnMock).not.toHaveBeenCalled();
+		});
+
+		it('does not warn if the fallback translation matches', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'it';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement(multiLangDefaults);
+			expect(warnMock).not.toHaveBeenCalled();
 		});
 
 		it('falls back to default announcements if there is no lang attribute', () => {
