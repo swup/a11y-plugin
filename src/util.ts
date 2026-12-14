@@ -23,8 +23,12 @@ global.process.env ??= {};
  */
 export const __DEV__ = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
 
+export function log(level: 'warn' | 'error', message: string): void {
+	console[level](`SwupA11yPlugin: ${message}`);
+}
+
 export function logIf(condition: unknown, level: 'warn' | 'error', message: string): void {
-	if (condition) console[level](`SwupA11yPlugin: ${message}`);
+	if (condition) log(level, message);
 }
 
 export function prefersReducedMotion(): boolean {

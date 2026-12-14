@@ -1,5 +1,5 @@
 import { getUnfocusableReason } from './diagnostics.js';
-import { __DEV__, logIf } from './util.js';
+import { __DEV__, log, logIf } from './util.js';
 
 export function focusElement(elementOrSelector: string | HTMLElement) {
 	let el: HTMLElement | null;
@@ -31,15 +31,21 @@ export function focusElement(elementOrSelector: string | HTMLElement) {
 		if (document.activeElement !== el) el.removeAttribute('tabindex');
 	}
 
-	if (__DEV__ && document.activeElement !== el) {
+	if (__DEV__) {
 		const label =
 			typeof elementOrSelector === 'string' ? elementOrSelector : getElementLabel(el);
-		logIf(true, 'error', `Can't focus "${label}": ${getUnfocusableReason(el)}`);
+		logIfUnfocused(el, `"${label}"`);
 	}
 }
 
 function getElementLabel(el: HTMLElement): string {
 	return el.id ? `#${el.id}` : el.tagName.toLowerCase();
+}
+
+function logIfUnfocused(el: HTMLElement, label: string): void {
+	if (document.activeElement !== el) {
+		log('error', `Can't focus ${label}: ${getUnfocusableReason(el)}`);
+	}
 }
 
 export function focusAutofocusElement(): boolean {
@@ -51,6 +57,8 @@ export function focusAutofocusElement(): boolean {
 		// No preventScroll flag here, as probably intended with autofocus
 		autofocusEl.focus();
 	}
+
+	if (__DEV__) logIfUnfocused(autofocusEl, `[autofocus] "${getElementLabel(autofocusEl)}"`);
 	return true;
 }
 

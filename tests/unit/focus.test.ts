@@ -156,5 +156,22 @@ describe('focus', () => {
 			focusAutofocusElement();
 			expect(focusMock).toHaveBeenCalledWith();
 		});
+
+		it('does not log if focus worked', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			create('<button autofocus></button>');
+			focusAutofocusElement();
+			expect(errorMock).not.toHaveBeenCalled();
+		});
+
+		it('logs an error with the reason if focus failed', () => {
+			const errorMock = vi.spyOn(console, 'error');
+			const [element] = create('<input id="search" autofocus>');
+			preventFocus(element);
+			expect(focusAutofocusElement()).toBe(true);
+			expect(errorMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus [autofocus] "#search": element could not be focused`
+			);
+		});
 	});
 });
