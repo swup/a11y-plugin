@@ -11,15 +11,6 @@ function preventFocus(el: HTMLElement) {
 	return vi.spyOn(el, 'focus').mockImplementation(() => {});
 }
 
-function mockModal(modal: Element) {
-	const querySelector = document.querySelector.bind(document);
-	return vi
-		.spyOn(document, 'querySelector')
-		.mockImplementation((selector: string) =>
-			selector === 'dialog:modal' ? modal : querySelector(selector)
-		);
-}
-
 describe('focus', () => {
 	describe('focusElement', () => {
 		it('focuses an element', () => {
@@ -41,7 +32,7 @@ describe('focus', () => {
 			expect(document.activeElement).toBe(element);
 		});
 
-		it('fails silently for missing elements', () => {
+		it('does not throw for missing elements', () => {
 			// @ts-expect-error invalid argument
 			expect(() => focusElement(null)).not.toThrow();
 			expect(() => focusElement('input')).not.toThrow();
@@ -87,53 +78,52 @@ describe('focus', () => {
 		});
 	});
 
-	describe('focus warnings', () => {
-		it('warns if the selector matches nothing', () => {
-			const warnMock = vi.spyOn(console, 'warn');
+	describe('focus errors', () => {
+		it('logs an error if the selector matches nothing', () => {
+			const errorMock = vi.spyOn(console, 'error');
 			create('');
 			focusElement('main');
-			expect(warnMock).toHaveBeenCalledWith(
+			expect(errorMock).toHaveBeenCalledWith(
 				`SwupA11yPlugin: Can't focus "main": no element found`
 			);
 		});
 
-		it('does not warn if focus worked', () => {
-			const warnMock = vi.spyOn(console, 'warn');
+		it('does not log if focus worked', () => {
+			const errorMock = vi.spyOn(console, 'error');
 			create('<main></main>');
 			focusElement('main');
-			expect(warnMock).not.toHaveBeenCalled();
+			expect(errorMock).not.toHaveBeenCalled();
 		});
 
-		it('warns if the element is inside an inert container', () => {
-			const warnMock = vi.spyOn(console, 'warn');
+		it('logs an error with the reason if focus failed', () => {
+			const errorMock = vi.spyOn(console, 'error');
 			const [container] = create('<div inert><main></main></div>');
 			preventFocus(container.firstElementChild as HTMLElement);
 			focusElement('main');
-			expect(warnMock).toHaveBeenCalledWith(
-				`SwupA11yPlugin: Can't focus "main": element is inside an inert container`
+			expect(errorMock).toHaveBeenCalledWith(
+				`SwupA11yPlugin: Can't focus "main": element is inside an [inert] container`
 			);
 		});
 
-		it('warns if a modal dialog is open', () => {
-			const warnMock = vi.spyOn(console, 'warn');
-			const [main, dialog] = create('<main></main><dialog open></dialog>');
-			preventFocus(main);
-			const querySelectorMock = mockModal(dialog);
-			focusElement('main');
-			querySelectorMock.mockRestore();
-			expect(warnMock).toHaveBeenCalledWith(
-				`SwupA11yPlugin: Can't focus "main": a modal <dialog> is open`
-			);
-		});
-
-		it('warns generically if the cause is unknown', () => {
-			const warnMock = vi.spyOn(console, 'warn');
+		it('labels elements passed directly', () => {
+			const errorMock = vi.spyOn(console, 'error');
 			const [element] = create('<div id="target"></div>');
 			preventFocus(element);
 			focusElement(element);
-			expect(warnMock).toHaveBeenCalledWith(
+			expect(errorMock).toHaveBeenCalledWith(
 				`SwupA11yPlugin: Can't focus "#target": element could not be focused`
 			);
+		});
+
+		it('is silent in production', async () => {
+			vi.stubEnv('NODE_ENV', 'production');
+			vi.resetModules();
+			const { focusElement } = await import('../../src/focus.js');
+			const errorMock = vi.spyOn(console, 'error');
+			create('');
+			focusElement('main');
+			vi.unstubAllEnvs();
+			expect(errorMock).not.toHaveBeenCalled();
 		});
 	});
 

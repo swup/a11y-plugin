@@ -10,15 +10,21 @@ export function parseTemplate(str: string, replacements: Record<string, string>)
 	}, str || '');
 }
 
-/** Check for an open modal dialog that doesn't contain `el` and thus makes it inert */
-export function getBlockingModal(el: Element): Element | null {
-	try {
-		const modal = document.querySelector('dialog:modal');
-		return modal && !modal.contains(el) ? modal : null;
-	} catch {
-		// Browsers without `:modal` support throw a SyntaxError
-		return null;
-	}
+declare const process: { env: { NODE_ENV?: string } };
+
+/** Raw ESM without a bundler has no `process`: define it to prevent a ReferenceError */
+const global = globalThis as { process?: { env?: object } };
+global.process ??= {};
+global.process.env ??= {};
+
+/**
+ * Replaced by bundlers; the UMD build defines `production`. Guard call sites with
+ * `if (__DEV__)` (not inside helpers), so minifiers strip the messages from production builds
+ */
+export const __DEV__ = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
+
+export function logIf(condition: unknown, level: 'warn' | 'error', message: string): void {
+	if (condition) console[level](`SwupA11yPlugin: ${message}`);
 }
 
 export function prefersReducedMotion(): boolean {

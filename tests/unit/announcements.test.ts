@@ -87,52 +87,20 @@ describe('announcer', () => {
 		});
 	});
 
-	describe('announcement warnings', () => {
-		it('does not warn if the live region is accessible', async () => {
-			const warnMock = vi.spyOn(console, 'warn');
+	describe('announcement errors', () => {
+		it('does not log if the live region is accessible', async () => {
+			const errorMock = vi.spyOn(console, 'error');
 			await new Announcer().announce('Hello');
-			expect(warnMock).not.toHaveBeenCalled();
+			expect(errorMock).not.toHaveBeenCalled();
 		});
 
-		it('warns if the live region is inside an inert container', async () => {
-			const warnMock = vi.spyOn(console, 'warn');
+		it('logs an error if the announcement will likely not be read', async () => {
+			const errorMock = vi.spyOn(console, 'error');
 			document.body.setAttribute('inert', '');
 			await new Announcer().announce('Hello');
 			document.body.removeAttribute('inert');
-			expect(warnMock).toHaveBeenCalledWith(
-				'SwupA11yPlugin: Announcement "Hello" will likely not be read: live region is inside an inert or aria-hidden container'
-			);
-		});
-
-		it('warns if the live region is inside an aria-hidden container', async () => {
-			const warnMock = vi.spyOn(console, 'warn');
-			const announcer = new Announcer();
-			const wrapper = document.createElement('div');
-			wrapper.setAttribute('aria-hidden', 'true');
-			wrapper.appendChild(announcer.region);
-			document.body.appendChild(wrapper);
-			await announcer.announce('Hello');
-			expect(warnMock).toHaveBeenCalledWith(
-				expect.stringContaining('live region is inside an inert or aria-hidden container')
-			);
-		});
-
-		it('warns if the live region is outside an open modal dialog', async () => {
-			const warnMock = vi.spyOn(console, 'warn');
-			const announcer = new Announcer();
-			const dialog = document.createElement('dialog');
-			document.body.appendChild(dialog);
-			// jsdom doesn't support showModal()
-			const querySelector = document.querySelector.bind(document);
-			const querySelectorMock = vi
-				.spyOn(document, 'querySelector')
-				.mockImplementation((selector: string) =>
-					selector === 'dialog:modal' ? dialog : querySelector(selector)
-				);
-			await announcer.announce('Hello');
-			querySelectorMock.mockRestore();
-			expect(warnMock).toHaveBeenCalledWith(
-				'SwupA11yPlugin: Announcement "Hello" will likely not be read: live region is outside an open modal dialog'
+			expect(errorMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: Announcement "Hello" will likely not be read: live region is inside an [inert] container'
 			);
 		});
 	});

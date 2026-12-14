@@ -1,6 +1,7 @@
 import { Location } from 'swup';
 import { Announcements, AnnouncementTranslations, Options } from './index.js';
-import { createElement, getBlockingModal, parseTemplate } from './util.js';
+import { getUnannouncableReason } from './diagnostics.js';
+import { __DEV__, createElement, logIf, parseTemplate } from './util.js';
 
 export const defaultAnnouncements: Announcements = {
 	visit: 'Navigated to: {title}',
@@ -42,7 +43,14 @@ export class Announcer {
 				// Clear before announcing
 				this.region.textContent = '';
 				this.region.textContent = message;
-				this.warnIfIgnored(message);
+				if (__DEV__) {
+					const reason = getUnannouncableReason(this.region);
+					logIf(
+						reason,
+						'error',
+						`Announcement "${message}" will likely not be read: ${reason}`
+					);
+				}
 
 				/**
 				 * Remove the text after a short timeout, so that stale messages
@@ -55,21 +63,6 @@ export class Announcer {
 				resolve();
 			}, delay);
 		});
-	}
-
-	/** Heuristic: we can't know if a screen reader actually read the message */
-	warnIfIgnored(message: string): void {
-		let reason: string | undefined;
-		if (this.region.closest('[inert], [aria-hidden="true"]')) {
-			reason = 'live region is inside an inert or aria-hidden container';
-		} else if (getBlockingModal(this.region)) {
-			reason = 'live region is outside an open modal dialog';
-		}
-		if (!reason) return;
-
-		console.warn(
-			`SwupA11yPlugin: Announcement "${message}" will likely not be read: ${reason}`
-		);
 	}
 }
 
@@ -109,9 +102,11 @@ function getAnnouncementTemplates(
 	const translations = announcements as AnnouncementTranslations;
 	const translation = getTranslation(translations, lang);
 	const available = Object.keys(translations);
-	if (!translation && available.length) {
-		console.warn(
-			`SwupA11yPlugin: No announcement translation matches <html lang="${document.documentElement.lang}"> ` +
+	if (__DEV__) {
+		logIf(
+			!translation && available.length,
+			'warn',
+			`No announcement translation matches <html lang="${document.documentElement.lang}"> ` +
 				`and there is no "*" fallback. Using the default templates. Available: ${available.join(', ')}`
 		);
 	}
@@ -135,10 +130,8 @@ export function getPageAnnouncement({
 		(found, selector) => found ?? document.querySelector(selector),
 		null as Element | null
 	);
-	if (!headingEl) {
-		console.warn(
-			`SwupA11yPlugin: No main heading (${selectors.join(' / ')}) found on new page`
-		);
+	if (__DEV__) {
+		logIf(!headingEl, 'warn', `No main heading (${selectors.join(' / ')}) found on new page`);
 	}
 
 	// Get page heading from aria attribute or text content
