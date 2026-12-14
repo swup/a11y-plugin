@@ -136,6 +136,18 @@ describe('getPageAnnouncement', () => {
 			expect(announcement).toBe('Loaded Title');
 		});
 
+		it('collapses whitespace in the heading', () => {
+			document.body.innerHTML = '<h1>\n\t\tMulti\n  line\n</h1>';
+			expect(getPageAnnouncement(defaults)).toBe('Loaded Multi line');
+		});
+
+		it('ignores whitespace-only headings', () => {
+			document.body.innerHTML = '<h1>\n  </h1>';
+			document.title = 'Document';
+			expect(getPageAnnouncement(defaults)).toBe('Loaded Document');
+			document.title = '';
+		});
+
 		it('prefers heading label', () => {
 			document.body.innerHTML = '<h1 aria-label="Label">Title</h1>';
 			const announcement = getPageAnnouncement(defaults);

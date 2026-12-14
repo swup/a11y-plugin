@@ -135,7 +135,9 @@ export function getPageAnnouncement({
 	}
 
 	// Get page heading from aria attribute or text content
-	const heading = headingEl?.getAttribute('aria-label') || headingEl?.textContent;
+	const heading = (headingEl?.getAttribute('aria-label') || headingEl?.textContent)
+		?.replace(/\s+/g, ' ')
+		.trim();
 
 	// Fall back to document title, then url if no title was found
 	const title = heading || document.title || parseTemplate(templates.url, { href, url, path });
