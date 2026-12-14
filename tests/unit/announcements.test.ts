@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	Announcer,
 	PageAnnouncementOptions,
+	defaultAnnouncements,
 	getPageAnnouncement
 } from '../../src/announcements.js';
 
@@ -294,6 +295,35 @@ describe('getPageAnnouncement', () => {
 			expect(warnMock).toHaveBeenCalledWith(
 				'SwupA11yPlugin: No announcement translation matches <html lang="fr-CA"> and there is no "*" fallback. Using the default templates. Available: de, en'
 			);
+		});
+
+		it('warns if the default announcements are used on a non-English page', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'de-DE';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement({ announcements: defaultAnnouncements });
+			expect(warnMock).toHaveBeenCalledWith(
+				'SwupA11yPlugin: Using the default English announcements on a page with <html lang="de-DE">. Pass translated announcements to the plugin.'
+			);
+		});
+
+		it.each(['en', 'en-US', 'EN-gb', ''])(
+			'does not warn about default announcements with lang="%s"',
+			(lang) => {
+				const warnMock = vi.spyOn(console, 'warn');
+				document.documentElement.lang = lang;
+				document.body.innerHTML = '<h1>Page</h1>';
+				getPageAnnouncement({ announcements: defaultAnnouncements });
+				expect(warnMock).not.toHaveBeenCalled();
+			}
+		);
+
+		it('does not warn about custom announcements on a non-English page', () => {
+			const warnMock = vi.spyOn(console, 'warn');
+			document.documentElement.lang = 'de';
+			document.body.innerHTML = '<h1>Page</h1>';
+			getPageAnnouncement({ announcements: { visit: '{title}', url: '{url}' } });
+			expect(warnMock).not.toHaveBeenCalled();
 		});
 
 		it('does not warn if the fallback translation matches', () => {

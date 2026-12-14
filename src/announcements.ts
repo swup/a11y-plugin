@@ -97,7 +97,17 @@ function getAnnouncementTemplates(
 	announcements: Announcements | AnnouncementTranslations,
 	lang: string
 ): Announcements {
-	if (typeof announcements.visit === 'string') return announcements as Announcements;
+	if (typeof announcements.visit === 'string') {
+		if (__DEV__) {
+			logIf(
+				announcements === defaultAnnouncements && lang !== '*' && !/^en\b/i.test(lang),
+				'warn',
+				`Using the default English announcements on a page with <html lang="${lang}">. ` +
+					`Pass translated announcements to the plugin.`
+			);
+		}
+		return announcements as Announcements;
+	}
 
 	const translations = announcements as AnnouncementTranslations;
 	const translation = getTranslation(translations, lang);

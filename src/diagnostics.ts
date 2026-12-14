@@ -1,4 +1,4 @@
-/** Open modal dialog, which makes everything outside of it inert */
+/** Check if there is an open modal dialog on the current page */
 function getOpenModal(): Element | null {
 	try {
 		return document.querySelector('dialog:modal');
@@ -19,7 +19,10 @@ export function getUnfocusableReason(el: Element): string {
 	return 'element could not be focused';
 }
 
-/** Heuristic: we can't know if a screen reader actually reads the live region */
+/**
+ * Get the reason why the live region might not be announced.
+ * This is only a heuristic: we can't know for sure if a screen reader actually reads it
+ */
 export function getUnannouncableReason(region: Element): string | undefined {
 	if (region.closest('[inert]')) return 'live region is inside an [inert] container';
 	if (region.closest('[aria-hidden="true"]')) {
